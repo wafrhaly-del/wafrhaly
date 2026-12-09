@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تفاصيل المنتج</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .big { width: 100%; max-height: 380px; object-fit: contain; background: #f9fafb; border-radius: 12px; margin-bottom: 14px; }
+    .price { color: #047857; font-weight: bold; font-size: 22px; margin: 6px 0; }
+    .row { padding: 8px 0; border-top: 1px solid #e5e7eb; display: flex; justify-content: space-between; gap: 12px; }
+    .row .k { color: #6b7280; }
+    .desc { white-space: pre-wrap; margin-top: 10px; line-height: 1.7; }
+    .muted { color: #6b7280; font-size: 13px; }
+    a.btn { display: inline-block; margin-top: 12px; margin-left: 8px; padding: 10px 16px; background: #047857; color: #fff; border-radius: 8px; text-decoration: none; font-size: 15px; }
+    a.btn.gray { background: #374151; }
+    .soldtag { display: inline-block; background: #fee2e2; color: #991b1b; border-radius: 6px; padding: 2px 8px; font-size: 13px; }
+    button { padding: 8px 14px; border: 0; border-radius: 8px; background: #374151; color: #fff; font-family: inherit; font-size: 14px; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    button.reportlink { background: none; color: #b91c1c; padding: 0; font-size: 13px; text-decoration: underline; }
+    .reportwrap { margin-top: 22px; border-top: 1px solid #e5e7eb; padding-top: 12px; }
+    .reportpanel { margin-top: 10px; }
+    .reportpanel select, .reportpanel textarea { width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <div class="card">
+      <a href="products.html">← كل المنتجات</a>
+      &nbsp;&nbsp;|&nbsp;&nbsp;
+      <a href="chat.html">رسائلي</a>
+      &nbsp;&nbsp;|&nbsp;&nbsp;
+      <a href="my-products.html">منتجاتي</a>
+    </div>
+
+    <div class="card" id="box">جاري التحميل...</div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // الصق هنا نفس القيمتين الموجودين في index.html
+    const SUPABASE_URL = 'https://yhhrlpaygiskblmqernj.supabase.co/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_PElAio6ybJHqQzkCqmaMgQ_hDSvuU-6';
+
+    const CATEGORY_LABELS = { board: 'بوردات', spare_part: 'قطع غيار', other: 'أخرى' };
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function addRow(parent, key, value) {
+      if (!value) return;
+      const r = document.createElement('div');
+      r.className = 'row';
+      const k = document.createElement('span');
+      k.className = 'k';
+      k.textContent = key;
+      const v = document.createElement('span');
+      v.textContent = value;
+      r.appendChild(k);
+      r.appendChild(v);
+      parent.appendChild(r);
+    }
+
+    async function start() {
+      const box = document.getElementById('box');
+
+      const { data: s } = await sb.auth.getSession();
+      if (!s.session) { window.location.href = 'index.html'; return; }
+      const me = s.session.user.id;
+
+      const id = new URLSearchParams(window.location.search).get('id');
+      if (!id || !UUID_RE.test(id)) { box.textContent = 'رابط المنتج غير صحيح.'; return; }
+
+      const { data: p, error } = await sb.from('products').select('*').eq('id', id).maybeSingle();
+      if (error) { box.textContent = 'حصل خطأ في تحميل المنتج: ' + error.message; return; }
+      if (!p) { box.textContent = 'المنتج ده مش موجود (يمكن اتمسح).'; return; }
+
+      document.title = p.name;
+
+      // اسم البائع
+      let sellerName = 'بائع';
+      const { data: prof } = await sb.from('public_profiles').select('full_name').eq('id', p.seller_id).maybeSingle();
+      if (prof && prof.full_name) sellerName = prof.full_name;
+
+      box.textContent = '';
+
+      if (p.image_url) {
+        const img = document.createElement('img');
+        img.className = 'big';
+        img.src = p.image_url;
+        img.alt = p.name;
+        box.appendChild(img);
+      }
+
+      const h = document.createElement('h1');
+      h.textContent = p.name;
+      box.appendChild(h);
+
+      const price = document.createElement('div');
+      price.className = 'price';
+      price.textContent = p.price + ' جنيه';
+      box.appendChild(price);
+
+      if (!(p.stock > 0)) {
+        const sold = document.createElement('span');
+        sold.className = 'soldtag';
+        sold.textContent = 'غير متوفر حالياً';
+        box.appendChild(sold);
+      }
+
+      const info = document.createElement('div');
+      info.style.marginTop = '10px';
+      addRow(info, 'الفئة', CATEGORY_LABELS[p.category] || p.category);
+      addRow(info, 'موديل الموبايل', p.phone_model);
+      addRow(info, 'الكمية المتاحة', p.stock > 0 ? p.stock + ' قطعة' : '');
+      addRow(info, 'تاريخ الإضافة', new Date(p.created_at).toLocaleDateString('ar-EG'));
+      box.appendChild(info);
+
+      if (p.description) {
+        const d = document.createElement('div');
+        d.className = 'desc';
+        d.textContent = p.description;
+        box.appendChild(d);
+      }
+
+      // البائع
+      const sellerRow = document.createElement('div');
+      sellerRow.style.marginTop = '16px';
+      const label = document.createElement('div');
+      label.className = 'muted';
+      label.textContent = 'البائع';
+      const name = document.createElement('div');
+      name.style.fontWeight = 'bold';
+      name.textContent = sellerName;
+      sellerRow.appendChild(label);
+      sellerRow.appendChild(name);
+      box.appendChild(sellerRow);
+
+      const seller = document.createElement('a');
+      seller.className = 'btn gray';
+      seller.href = 'seller.html?id=' + encodeURIComponent(p.seller_id);
+      seller.textContent = 'كل منتجات البائع';
+
+      if (p.seller_id === me) {
+        const mine = document.createElement('a');
+        mine.className = 'btn';
+        mine.href = 'my-products.html';
+        mine.textContent = 'ده منتجك: تعديل من منتجاتي';
+        box.appendChild(mine);
+      } else {
+        const chat = document.createElement('a');
+        chat.className = 'btn';
+        chat.href = 'chat.html?to=' + encodeURIComponent(p.seller_id) + '&product=' + encodeURIComponent(p.id);
+        chat.textContent = 'تواصل مع البائع';
+        box.appendChild(chat);
+      }
+      box.appendChild(seller);
+
+      // إبلاغ عن الإعلان (مش بيظهر على منتجاتك)
+      if (p.seller_id !== me) {
+        const wrap = document.createElement('div');
+        wrap.className = 'reportwrap';
+
+        const rb = document.createElement('button');
+        rb.className = 'reportlink';
+        rb.textContent = 'إبلاغ عن هذا الإعلان';
+
+        const panel = document.createElement('div');
+        panel.className = 'reportpanel';
+        panel.style.display = 'none';
+
+        const sel = document.createElement('select');
+        [
+          ['scam', 'نصب أو احتيال'],
+          ['fake', 'منتج مقلّد أو مش زي الوصف'],
+          ['wrong_info', 'معلومات أو سعر غلط'],
+          ['prohibited', 'منتج ممنوع بيعه'],
+          ['other', 'سبب تاني']
+        ].forEach(function (o) {
+          const op = document.createElement('option');
+          op.value = o[0];
+          op.textContent = o[1];
+          sel.appendChild(op);
+        });
+
+        const det = document.createElement('textarea');
+        det.rows = 3;
+        det.maxLength = 1000;
+        det.placeholder = 'تفاصيل إضافية (اختياري)';
+
+        const send = document.createElement('button');
+        send.textContent = 'إرسال البلاغ';
+
+        const msg = document.createElement('div');
+        msg.className = 'muted';
+        msg.style.marginTop = '8px';
+
+        rb.onclick = function () {
+          panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        };
+
+        send.onclick = async function () {
+          send.disabled = true;
+          msg.style.color = '#6b7280';
+          msg.textContent = 'جاري الإرسال...';
+          const { error: rerr } = await sb.from('product_reports').insert({
+            product_id: p.id,
+            reason: sel.value,
+            details: det.value.trim() || null
+          });
+          send.disabled = false;
+          if (rerr) {
+            msg.style.color = '#b91c1c';
+            msg.textContent = rerr.code === '23505'
+              ? 'إنت بلّغت عن الإعلان ده قبل كده.'
+              : 'فشل الإرسال: ' + rerr.message;
+            return;
+          }
+          msg.style.color = '#047857';
+          msg.textContent = 'وصلنا بلاغك، شكراً ليك.';
+          det.value = '';
+        };
+
+        panel.appendChild(sel);
+        panel.appendChild(det);
+        panel.appendChild(send);
+        panel.appendChild(msg);
+        wrap.appendChild(rb);
+        wrap.appendChild(panel);
+        box.appendChild(wrap);
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>

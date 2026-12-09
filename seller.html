@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>صفحة البائع</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .muted { color: #6b7280; font-size: 13px; }
+    .item { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid #e5e7eb; color: inherit; text-decoration: none; }
+    .item:first-child { border-top: 0; }
+    .item img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; flex-shrink: 0; background: #f3f4f6; }
+    .item .noimg { width: 84px; height: 84px; border-radius: 10px; background: #f3f4f6; flex-shrink: 0; }
+    .item .name { font-weight: bold; }
+    .item .price { color: #047857; font-weight: bold; }
+    .soldtag { display: inline-block; background: #fee2e2; color: #991b1b; border-radius: 6px; padding: 1px 8px; font-size: 12px; margin-top: 4px; }
+    a.btn { display: inline-block; margin-top: 12px; padding: 10px 16px; background: #047857; color: #fff; border-radius: 8px; text-decoration: none; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <div class="card">
+      <a href="products.html">← كل المنتجات</a>
+      &nbsp;&nbsp;|&nbsp;&nbsp;
+      <a href="chat.html">رسائلي</a>
+      &nbsp;&nbsp;|&nbsp;&nbsp;
+      <a href="my-products.html">منتجاتي</a>
+    </div>
+
+    <div class="card">
+      <h1 id="sname">جاري التحميل...</h1>
+      <div class="muted" id="scount"></div>
+      <div id="sactions"></div>
+    </div>
+
+    <div class="card">
+      <div id="list"></div>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // الصق هنا نفس القيمتين الموجودين في index.html
+    const SUPABASE_URL = 'https://yhhrlpaygiskblmqernj.supabase.co/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_PElAio6ybJHqQzkCqmaMgQ_hDSvuU-6';
+
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    async function start() {
+      const { data: s } = await sb.auth.getSession();
+      if (!s.session) { window.location.href = 'index.html'; return; }
+      const me = s.session.user.id;
+
+      const id = new URLSearchParams(window.location.search).get('id');
+      if (!id || !UUID_RE.test(id)) {
+        document.getElementById('sname').textContent = 'رابط البائع غير صحيح.';
+        return;
+      }
+
+      // اسم البائع
+      let name = 'بائع';
+      const { data: prof } = await sb.from('public_profiles').select('full_name').eq('id', id).maybeSingle();
+      if (prof && prof.full_name) name = prof.full_name;
+      document.getElementById('sname').textContent = name;
+      document.title = name;
+
+      // منتجاته
+      const list = document.getElementById('list');
+      const { data, error } = await sb
+        .from('products')
+        .select('id, name, price, stock, image_url')
+        .eq('seller_id', id)
+        .order('created_at', { ascending: false });
+
+      if (error) { list.textContent = 'حصل خطأ في تحميل المنتجات: ' + error.message; return; }
+
+      document.getElementById('scount').textContent = data.length + ' منتج';
+
+      // زرار التواصل أو تنبيه إنه حسابك
+      const actions = document.getElementById('sactions');
+      if (id === me) {
+        const note = document.createElement('div');
+        note.className = 'muted';
+        note.style.marginTop = '8px';
+        note.textContent = 'دي صفحتك كما يشوفها الناس.';
+        actions.appendChild(note);
+      } else {
+        const chat = document.createElement('a');
+        chat.className = 'btn';
+        chat.href = 'chat.html?to=' + encodeURIComponent(id);
+        chat.textContent = 'ابعت رسالة للبائع';
+        actions.appendChild(chat);
+      }
+
+      if (!data.length) { list.textContent = 'البائع ده ماعندوش منتجات حالياً.'; return; }
+
+      data.forEach(function (p) {
+        const a = document.createElement('a');
+        a.className = 'item';
+        a.href = 'product.html?id=' + encodeURIComponent(p.id);
+
+        if (p.image_url) {
+          const img = document.createElement('img');
+          img.src = p.image_url;
+          img.alt = p.name;
+          a.appendChild(img);
+        } else {
+          const ph = document.createElement('div');
+          ph.className = 'noimg';
+          a.appendChild(ph);
+        }
+
+        const info = document.createElement('div');
+        const n = document.createElement('div');
+        n.className = 'name';
+        n.textContent = p.name;
+        const pr = document.createElement('div');
+        pr.className = 'price';
+        pr.textContent = p.price + ' جنيه';
+        info.appendChild(n);
+        info.appendChild(pr);
+
+        if (!(p.stock > 0)) {
+          const sold = document.createElement('span');
+          sold.className = 'soldtag';
+          sold.textContent = 'غير متوفر';
+          info.appendChild(sold);
+        }
+
+        a.appendChild(info);
+        list.appendChild(a);
+      });
+    }
+
+    start();
+  </script>
+</body>
+</html>

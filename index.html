@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>وفرهالي | بيع واشتري قطع الموبايل</title>
+  <meta name="theme-color" content="#059669">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <img class="logo" src="icon.svg" alt="وفرهالي">
+    <h1>وفرهالي</h1>
+    <p class="tagline">بيع واشتري قطع غيار وبوردات الموبايل بسهولة</p>
+
+    <div class="seg">
+      <button id="tab-login" class="on" type="button">دخول</button>
+      <button id="tab-signup" type="button">حساب جديد</button>
+    </div>
+
+    <div class="fields">
+      <div id="signup-fields" class="hidden">
+        <label class="lbl" for="full_name">الاسم الكامل</label>
+        <input id="full_name" type="text" placeholder="مثال: أحمد محمد" autocomplete="name">
+        <label class="lbl" for="phone">رقم الموبايل</label>
+        <input id="phone" type="tel" placeholder="01xxxxxxxxx" autocomplete="tel">
+      </div>
+      <label class="lbl" for="email">الإيميل</label>
+      <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
+      <label class="lbl" for="password">كلمة السر</label>
+      <input id="password" type="password" placeholder="6 حروف على الأقل" autocomplete="current-password">
+      <button id="main-btn" class="btn" type="button">دخول</button>
+    </div>
+    <div id="msg" class="msg"></div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let isSignup = false;
+
+    function showMsg(text, type) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + type; }
+    function clearMsg() { $('msg').className = 'msg'; }
+
+    function setMode(signup) {
+      isSignup = signup;
+      $('tab-login').classList.toggle('on', !signup);
+      $('tab-signup').classList.toggle('on', signup);
+      $('signup-fields').classList.toggle('hidden', !signup);
+      $('main-btn').textContent = signup ? 'إنشاء حساب' : 'دخول';
+      $('password').autocomplete = signup ? 'new-password' : 'current-password';
+      clearMsg();
+    }
+    $('tab-login').onclick = () => setMode(false);
+    $('tab-signup').onclick = () => setMode(true);
+
+    $('main-btn').onclick = async () => {
+      clearMsg();
+      const email = $('email').value.trim();
+      const password = $('password').value;
+      if (!email || !password) return showMsg('اكتب الإيميل وكلمة السر', 'err');
+
+      $('main-btn').disabled = true;
+      if (isSignup) {
+        const full_name = $('full_name').value.trim();
+        const phone = $('phone').value.trim();
+        if (!full_name || !phone) { $('main-btn').disabled = false; return showMsg('اكتب الاسم ورقم الموبايل', 'err'); }
+        const { error } = await sb.auth.signUp({
+          email, password,
+          options: { data: { full_name, phone }, emailRedirectTo: window.location.origin }
+        });
+        $('main-btn').disabled = false;
+        if (error) return showMsg('حصل خطأ: ' + error.message, 'err');
+        showMsg('تم! راجع إيميلك (وفولدر السبام) واضغط على رابط التأكيد، وبعدها سجّل دخول.', 'ok');
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        $('main-btn').disabled = false;
+        if (error) return showMsg('الدخول فشل: ' + error.message, 'err');
+      }
+    };
+
+    // أول ما المستخدم يبقى مسجّل دخول، وديه للصفحة الرئيسية
+    sb.auth.onAuthStateChange((event, session) => { if (session) location.replace('products.html'); });
+    sb.auth.getSession().then(({ data }) => { if (data.session) location.replace('products.html'); });
+  </script>
+</body>
+</html>

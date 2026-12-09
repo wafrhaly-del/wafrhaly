@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>المنتجات</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    h1, h2 { margin: 0 0 12px; }
+    input, textarea, select { width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; font-size: 15px; }
+    button { padding: 10px 16px; border: 0; border-radius: 8px; background: #374151; color: #fff; font-family: inherit; font-size: 15px; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    button.danger { background: #b91c1c; padding: 6px 12px; font-size: 13px; margin-top: 8px; }
+    .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; margin-bottom: 8px; }
+    .filters .full { grid-column: 1 / -1; }
+    .filters label.chk { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-bottom: 10px; }
+    .filters input[type=checkbox] { width: auto; margin: 0; }
+    button.light { background: #e5e7eb; color: #111827; }
+    .btnrow { display: flex; gap: 8px; margin-bottom: 12px; }
+    a.chatlink { display: inline-block; margin-top: 8px; padding: 6px 12px; background: #047857; color: #fff; border-radius: 8px; text-decoration: none; font-size: 13px; }
+    .product { border-top: 1px solid #e5e7eb; padding: 12px 0; }
+    .product:first-child { border-top: 0; }
+    .product img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin-bottom: 8px; }
+    .price { color: #047857; font-weight: bold; }
+    .muted { color: #6b7280; font-size: 13px; }
+    #preview { display: none; width: 100%; max-height: 200px; object-fit: cover; border-radius: 12px; margin-bottom: 10px; }
+    #msg { margin: 8px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <div class="card">
+      <h1>متجر قطع الموبايل</h1>
+      <a href="index.html">← الرجوع للرئيسية</a>
+      &nbsp;&nbsp;|&nbsp;&nbsp;
+      <a href="chat.html">رسائلي</a>
+      &nbsp;&nbsp;|&nbsp;&nbsp;
+      <a href="my-products.html">منتجاتي</a>
+    </div>
+
+    <div class="card">
+      <h2>إضافة منتج</h2>
+      <input id="title" placeholder="اسم المنتج (مثال: بورد سامسونج A12)">
+      <textarea id="description" rows="3" placeholder="وصف المنتج"></textarea>
+      <input id="price" type="number" min="0" step="0.01" placeholder="السعر بالجنيه">
+      <select id="category">
+        <option value="board">بوردات</option>
+        <option value="spare_part">قطع غيار</option>
+        <option value="other">أخرى</option>
+      </select>
+      <input id="phone_model" placeholder="موديل الموبايل (مثال: Samsung A12)">
+      <input id="stock" type="number" min="0" step="1" placeholder="الكمية المتاحة">
+
+      <label class="muted">صورة المنتج (JPG أو PNG أو WEBP، حد أقصى 5 ميجا)</label>
+      <input id="image" type="file" accept="image/jpeg,image/png,image/webp">
+      <img id="preview" alt="معاينة الصورة">
+
+      <button id="addBtn">إضافة المنتج</button>
+      <p id="msg"></p>
+    </div>
+
+    <div class="card">
+      <h2>كل المنتجات</h2>
+
+      <div class="filters">
+        <input class="full" id="f_q" placeholder="ابحث باسم المنتج أو موديل الموبايل...">
+        <select id="f_category">
+          <option value="">كل الفئات</option>
+          <option value="board">بوردات</option>
+          <option value="spare_part">قطع غيار</option>
+          <option value="other">أخرى</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="f_stock"> المتوفر فقط</label>
+        <input id="f_min" type="number" min="0" placeholder="أقل سعر">
+        <input id="f_max" type="number" min="0" placeholder="أعلى سعر">
+      </div>
+      <div class="btnrow">
+        <button id="searchBtn">بحث</button>
+        <button id="resetBtn" class="light">مسح الفلاتر</button>
+      </div>
+
+      <div id="list">جاري التحميل...</div>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // الصق هنا نفس القيمتين الموجودين في index.html
+     const SUPABASE_URL = 'https://yhhrlpaygiskblmqernj.supabase.co/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_PElAio6ybJHqQzkCqmaMgQ_hDSvuU-6';
+
+    const BUCKET = 'product-images';
+    const MAX_SIZE = 5 * 1024 * 1024; // 5 ميجا
+    const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+    const CATEGORY_LABELS = { board: 'بوردات', spare_part: 'قطع غيار', other: 'أخرى' };
+
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentUserId = null;
+
+    function showMsg(text, isError) {
+      const el = document.getElementById('msg');
+      el.textContent = text;
+      el.style.color = isError ? '#b91c1c' : '#047857';
+    }
+
+    // معاينة الصورة قبل الرفع
+    document.getElementById('image').addEventListener('change', function () {
+      const file = this.files[0];
+      const preview = document.getElementById('preview');
+      if (!file) { preview.style.display = 'none'; return; }
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = 'block';
+    });
+
+    // يطلع مسار الصورة جوه المخزن من الرابط الكامل
+    function pathFromUrl(url) {
+      const marker = '/' + BUCKET + '/';
+      const i = url.indexOf(marker);
+      return i === -1 ? null : decodeURIComponent(url.substring(i + marker.length));
+    }
+
+    // يقرا قيم البحث والفلاتر (ويشيل الرموز الخاصة من كلمة البحث)
+    function readFilters() {
+      return {
+        q: document.getElementById('f_q').value.replace(/[%,()*\\]/g, ' ').trim(),
+        category: document.getElementById('f_category').value,
+        min: document.getElementById('f_min').value,
+        max: document.getElementById('f_max').value,
+        inStock: document.getElementById('f_stock').checked
+      };
+    }
+
+    async function loadProducts() {
+      const list = document.getElementById('list');
+      const f = readFilters();
+      const hasFilters = !!(f.q || f.category || f.min !== '' || f.max !== '' || f.inStock);
+
+      let query = sb.from('products').select('*');
+      if (f.q) {
+        query = query.or(
+          'name.ilike.%' + f.q + '%,phone_model.ilike.%' + f.q + '%,description.ilike.%' + f.q + '%'
+        );
+      }
+      if (f.category) query = query.eq('category', f.category);
+      if (f.min !== '' && isFinite(Number(f.min))) query = query.gte('price', Number(f.min));
+      if (f.max !== '' && isFinite(Number(f.max))) query = query.lte('price', Number(f.max));
+      if (f.inStock) query = query.gt('stock', 0);
+
+      const { data, error } = await query
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (error) {
+        list.textContent = 'حصل خطأ في تحميل المنتجات: ' + error.message;
+        return;
+      }
+      if (!data.length) {
+        list.textContent = hasFilters ? 'مفيش منتجات مطابقة للبحث.' : 'مفيش منتجات لسه.';
+        return;
+      }
+
+      list.textContent = '';
+      data.forEach(function (p) {
+        const box = document.createElement('div');
+        box.className = 'product';
+
+        if (p.image_url) {
+          const img = document.createElement('img');
+          img.src = p.image_url;
+          img.alt = p.name;
+          box.appendChild(img);
+        }
+
+        const t = document.createElement('a');
+        t.style.fontWeight = 'bold';
+        t.style.display = 'block';
+        t.style.color = '#111827';
+        t.href = 'product.html?id=' + encodeURIComponent(p.id);
+        t.textContent = p.name;
+
+        const price = document.createElement('div');
+        price.className = 'price';
+        price.textContent = p.price + ' جنيه';
+
+        const meta = document.createElement('div');
+        meta.className = 'muted';
+        meta.textContent = [CATEGORY_LABELS[p.category] || p.category, p.phone_model, p.description].filter(Boolean).join(' — ');
+
+        const stockEl = document.createElement('div');
+        stockEl.className = 'muted';
+        stockEl.textContent = p.stock > 0 ? 'متوفر: ' + p.stock + ' قطعة' : 'غير متوفر حالياً';
+
+        box.appendChild(t);
+        box.appendChild(price);
+        box.appendChild(meta);
+        box.appendChild(stockEl);
+
+        if (p.seller_id === currentUserId) {
+          const del = document.createElement('button');
+          del.className = 'danger';
+          del.textContent = 'مسح';
+          del.onclick = function () { deleteProduct(p); };
+          box.appendChild(del);
+        } else {
+          const chat = document.createElement('a');
+          chat.className = 'chatlink';
+          chat.href = 'chat.html?to=' + encodeURIComponent(p.seller_id) + '&product=' + encodeURIComponent(p.id);
+          chat.textContent = 'تواصل مع البائع';
+          box.appendChild(chat);
+        }
+        list.appendChild(box);
+      });
+    }
+
+    async function addProduct() {
+      const title = document.getElementById('title').value.trim();
+      const description = document.getElementById('description').value.trim();
+      const price = document.getElementById('price').value;
+      const category = document.getElementById('category').value;
+      const phoneModel = document.getElementById('phone_model').value.trim();
+      const stock = document.getElementById('stock').value;
+      const file = document.getElementById('image').files[0];
+      const btn = document.getElementById('addBtn');
+
+      if (!title || price === '') {
+        showMsg('اكتب اسم المنتج والسعر', true);
+        return;
+      }
+      if (file) {
+        if (!EXT[file.type]) {
+          showMsg('الصورة لازم تكون JPG أو PNG أو WEBP', true);
+          return;
+        }
+        if (file.size > MAX_SIZE) {
+          showMsg('حجم الصورة أكبر من 5 ميجا', true);
+          return;
+        }
+      }
+
+      btn.disabled = true;
+      showMsg('جاري الحفظ...', false);
+
+      let imageUrl = null;
+      let uploadedPath = null;
+
+      // 1) ارفع الصورة الأول (لو فيه صورة)
+      if (file) {
+        uploadedPath = currentUserId + '/' + Date.now() + '-' +
+          Math.random().toString(36).slice(2, 8) + '.' + EXT[file.type];
+
+        const up = await sb.storage.from(BUCKET).upload(uploadedPath, file, {
+          contentType: file.type
+        });
+        if (up.error) {
+          showMsg('فشل رفع الصورة: ' + up.error.message, true);
+          btn.disabled = false;
+          return;
+        }
+        imageUrl = sb.storage.from(BUCKET).getPublicUrl(uploadedPath).data.publicUrl;
+      }
+
+      // 2) احفظ المنتج
+      const { error } = await sb.from('products').insert({
+        seller_id: currentUserId,
+        name: title,
+        description: description,
+        price: Number(price),
+        category: category,
+        phone_model: phoneModel || null,
+        stock: Math.max(0, parseInt(stock, 10) || 0),
+        image_url: imageUrl
+      });
+
+      if (error) {
+        // لو الحفظ فشل، امسح الصورة اللي اترفعت عشان ماتفضلش يتيمة
+        if (uploadedPath) await sb.storage.from(BUCKET).remove([uploadedPath]);
+        showMsg('فشلت الإضافة: ' + error.message, true);
+        btn.disabled = false;
+        return;
+      }
+
+      showMsg('تمت إضافة المنتج ✅', false);
+      document.getElementById('title').value = '';
+      document.getElementById('description').value = '';
+      document.getElementById('price').value = '';
+      document.getElementById('phone_model').value = '';
+      document.getElementById('stock').value = '';
+      document.getElementById('image').value = '';
+      document.getElementById('preview').style.display = 'none';
+      btn.disabled = false;
+      loadProducts();
+    }
+
+    async function deleteProduct(p) {
+      if (!confirm('متأكد إنك عايز تمسح المنتج؟')) return;
+
+      const { error } = await sb.from('products').delete().eq('id', p.id);
+      if (error) {
+        alert('فشل المسح: ' + error.message);
+        return;
+      }
+      // امسح الصورة من المخزن كمان
+      if (p.image_url) {
+        const path = pathFromUrl(p.image_url);
+        if (path) await sb.storage.from(BUCKET).remove([path]);
+      }
+      loadProducts();
+    }
+
+    async function start() {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) {
+        window.location.href = 'index.html';
+        return;
+      }
+      currentUserId = data.session.user.id;
+      document.getElementById('addBtn').onclick = addProduct;
+
+      document.getElementById('searchBtn').onclick = loadProducts;
+      document.getElementById('f_category').onchange = loadProducts;
+      document.getElementById('f_stock').onchange = loadProducts;
+      document.getElementById('f_q').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); loadProducts(); }
+      });
+      document.getElementById('resetBtn').onclick = function () {
+        document.getElementById('f_q').value = '';
+        document.getElementById('f_category').value = '';
+        document.getElementById('f_min').value = '';
+        document.getElementById('f_max').value = '';
+        document.getElementById('f_stock').checked = false;
+        loadProducts();
+      };
+
+      loadProducts();
+    }
+
+    start();
+  </script>
+</body>
+</html>

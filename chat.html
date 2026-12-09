@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الرسائل</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .links a { margin-left: 14px; }
+    .muted { color: #6b7280; font-size: 13px; }
+    input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; font-size: 15px; }
+    button { padding: 10px 16px; border: 0; border-radius: 8px; background: #374151; color: #fff; font-family: inherit; font-size: 15px; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+
+    /* قايمة المحادثات */
+    .conv { display: block; padding: 12px 0; border-top: 1px solid #e5e7eb; color: inherit; text-decoration: none; }
+    .conv:first-child { border-top: 0; }
+    .conv .who { font-weight: bold; }
+    .conv .last { color: #374151; font-size: 14px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* المحادثة */
+    #thread { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; padding: 4px 2px; margin-bottom: 12px; }
+    .msg { max-width: 80%; padding: 8px 12px; border-radius: 12px; word-wrap: break-word; white-space: pre-wrap; }
+    .msg.me { align-self: flex-start; background: #374151; color: #fff; }
+    .msg.other { align-self: flex-end; background: #e5e7eb; color: #111827; }
+    .msg .time { font-size: 11px; opacity: .7; margin-top: 4px; }
+    .sendrow { display: flex; gap: 8px; }
+    .sendrow input { flex: 1; }
+    #msg { margin: 8px 0 0; color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <div class="card">
+      <h1 id="title">الرسائل</h1>
+      <div id="sub" class="muted"></div>
+      <div class="links" style="margin-top:8px">
+        <a href="products.html">← المنتجات</a>
+        <a id="allLink" href="chat.html" style="display:none">كل المحادثات</a>
+      </div>
+    </div>
+
+    <!-- قايمة المحادثات -->
+    <div class="card" id="inboxCard" style="display:none">
+      <div id="inbox">جاري التحميل...</div>
+    </div>
+
+    <!-- محادثة واحدة -->
+    <div class="card" id="threadCard" style="display:none">
+      <div id="thread"></div>
+      <div id="empty" class="muted">ابدأ المحادثة بأول رسالة.</div>
+      <div class="sendrow">
+        <input id="body" maxlength="2000" placeholder="اكتب رسالتك...">
+        <button id="sendBtn">إرسال</button>
+      </div>
+      <p id="msg"></p>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // الصق هنا نفس القيمتين الموجودين في index.html
+    const SUPABASE_URL = 'https://yhhrlpaygiskblmqernj.supabase.co/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_PElAio6ybJHqQzkCqmaMgQ_hDSvuU-6';
+
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const params = new URLSearchParams(window.location.search);
+    const otherId = params.get('to');
+    const productId = params.get('product');
+
+    let me = null;
+    let inThread = false;
+    const nameCache = {};
+    const shown = new Set();
+
+    function $(id) { return document.getElementById(id); }
+
+    function fmtTime(iso) {
+      return new Date(iso).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function nameOf(id) { return nameCache[id] || 'مستخدم'; }
+
+    async function loadNames(ids) {
+      const need = Array.from(new Set(ids)).filter(function (id) { return id && !(id in nameCache); });
+      if (!need.length) return;
+      const { data } = await sb.from('public_profiles').select('id, full_name').in('id', need);
+      (data || []).forEach(function (r) { nameCache[r.id] = r.full_name; });
+    }
+
+    async function loadProductNames(ids) {
+      const out = {};
+      const list = Array.from(new Set(ids)).filter(Boolean);
+      if (!list.length) return out;
+      const { data } = await sb.from('products').select('id, name').in('id', list);
+      (data || []).forEach(function (p) { out[p.id] = p.name; });
+      return out;
+    }
+
+    /* ---------- قايمة المحادثات ---------- */
+    async function showInbox() {
+      inThread = false;
+      $('title').textContent = 'رسائلي';
+      $('sub').textContent = '';
+      $('allLink').style.display = 'none';
+      $('threadCard').style.display = 'none';
+      $('inboxCard').style.display = 'block';
+
+      const box = $('inbox');
+      const { data, error } = await sb
+        .from('messages')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(300);
+
+      if (error) { box.textContent = 'حصل خطأ في تحميل الرسائل: ' + error.message; return; }
+      if (!data.length) {
+        box.textContent = 'مفيش رسايل لسه. افتح أي منتج واضغط "تواصل مع البائع" عشان تبدأ محادثة.';
+        return;
+      }
+
+      // آخر رسالة من كل محادثة (شخص + منتج)
+      const seen = new Map();
+      data.forEach(function (m) {
+        const other = m.sender_id === me ? m.receiver_id : m.sender_id;
+        const key = other + '|' + (m.product_id || '');
+        if (!seen.has(key)) seen.set(key, { other: other, product: m.product_id, last: m });
+      });
+      const convs = Array.from(seen.values());
+
+      await loadNames(convs.map(function (c) { return c.other; }));
+      const pnames = await loadProductNames(convs.map(function (c) { return c.product; }));
+
+      box.textContent = '';
+      convs.forEach(function (c) {
+        const a = document.createElement('a');
+        a.className = 'conv';
+        a.href = 'chat.html?to=' + encodeURIComponent(c.other) +
+                 (c.product ? '&product=' + encodeURIComponent(c.product) : '');
+
+        const who = document.createElement('div');
+        who.className = 'who';
+        who.textContent = nameOf(c.other) + (c.product && pnames[c.product] ? ' — ' + pnames[c.product] : '');
+
+        const last = document.createElement('div');
+        last.className = 'last';
+        last.textContent = (c.last.sender_id === me ? 'أنت: ' : '') + c.last.body;
+
+        const time = document.createElement('div');
+        time.className = 'muted';
+        time.textContent = new Date(c.last.created_at).toLocaleString('ar-EG');
+
+        a.appendChild(who);
+        a.appendChild(last);
+        a.appendChild(time);
+        box.appendChild(a);
+      });
+    }
+
+    /* ---------- محادثة واحدة ---------- */
+    function addMessage(m) {
+      if (shown.has(m.id)) return;
+      shown.add(m.id);
+      $('empty').style.display = 'none';
+
+      const d = document.createElement('div');
+      d.className = 'msg ' + (m.sender_id === me ? 'me' : 'other');
+
+      const body = document.createElement('div');
+      body.textContent = m.body;
+
+      const time = document.createElement('div');
+      time.className = 'time';
+      time.textContent = fmtTime(m.created_at);
+
+      d.appendChild(body);
+      d.appendChild(time);
+      $('thread').appendChild(d);
+      $('thread').scrollTop = $('thread').scrollHeight;
+    }
+
+    async function showThread() {
+      inThread = true;
+      $('inboxCard').style.display = 'none';
+      $('threadCard').style.display = 'block';
+      $('allLink').style.display = 'inline';
+
+      await loadNames([otherId]);
+      $('title').textContent = 'محادثة مع ' + nameOf(otherId);
+      if (productId) {
+        const pn = await loadProductNames([productId]);
+        $('sub').textContent = pn[productId] ? 'بخصوص المنتج: ' + pn[productId] : '';
+      }
+
+      let q = sb
+        .from('messages')
+        .select('*')
+        .or('and(sender_id.eq.' + me + ',receiver_id.eq.' + otherId + '),and(sender_id.eq.' + otherId + ',receiver_id.eq.' + me + ')')
+        .order('created_at', { ascending: true });
+      q = productId ? q.eq('product_id', productId) : q.is('product_id', null);
+
+      const { data, error } = await q;
+      if (error) { $('msg').textContent = 'حصل خطأ في تحميل المحادثة: ' + error.message; return; }
+      data.forEach(addMessage);
+
+      $('sendBtn').onclick = send;
+      $('body').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); send(); }
+      });
+    }
+
+    async function send() {
+      const input = $('body');
+      const text = input.value.trim();
+      if (!text) return;
+
+      $('sendBtn').disabled = true;
+      $('msg').textContent = '';
+
+      const { data, error } = await sb
+        .from('messages')
+        .insert({
+          sender_id: me,
+          receiver_id: otherId,
+          product_id: productId || null,
+          body: text
+        })
+        .select()
+        .single();
+
+      $('sendBtn').disabled = false;
+
+      if (error) { $('msg').textContent = 'فشل الإرسال: ' + error.message; return; }
+      input.value = '';
+      addMessage(data);
+      input.focus();
+    }
+
+    /* ---------- التشغيل ---------- */
+    async function start() {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) { window.location.href = 'index.html'; return; }
+      me = data.session.user.id;
+
+      // رسايل جديدة توصلك لحظياً
+      sb.channel('inbox-' + me)
+        .on('postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'messages', filter: 'receiver_id=eq.' + me },
+          function (payload) {
+            const m = payload.new;
+            if (inThread) {
+              if (m.sender_id === otherId && (m.product_id || null) === (productId || null)) addMessage(m);
+            } else {
+              showInbox();
+            }
+          })
+        .subscribe();
+
+      if (otherId) {
+        if (!UUID_RE.test(otherId) || (productId && !UUID_RE.test(productId))) {
+          $('title').textContent = 'رابط غير صحيح';
+          return;
+        }
+        if (otherId === me) {
+          $('title').textContent = 'ده منتجك';
+          $('sub').textContent = 'مينفعش تبعت رسالة لنفسك. هتوصلك الرسايل من المشترين هنا في "رسائلي".';
+          $('allLink').style.display = 'inline';
+          return;
+        }
+        showThread();
+      } else {
+        showInbox();
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>
