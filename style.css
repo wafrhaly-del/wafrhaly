@@ -1,41 +1,400 @@
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
-:root{--brand:#059669;--brand-d:#047857;--accent:#f59e0b;--bg:#f4f6f5;--card:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;--danger:#b91c1c;--r:14px}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:'Cairo',Tahoma,Arial,sans-serif;line-height:1.6}
-a{color:var(--brand-d)}
-.hidden{display:none!important}
-.muted{color:var(--muted);font-size:13px}
-.container{max-width:760px;margin:0 auto;padding:16px}
-.card{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:14px;box-shadow:0 1px 6px rgba(0,0,0,.07)}
-h1,h2{margin:0 0 10px}
-label.lbl{display:block;font-size:14px;font-weight:600;margin:6px 0 2px}
-input,textarea,select{width:100%;padding:11px 12px;margin-bottom:10px;border:1px solid #d1d5db;border-radius:10px;font:inherit;background:#fff}
-input:focus,textarea:focus,select:focus{outline:2px solid var(--brand);border-color:transparent}
-.btn{display:inline-block;width:100%;padding:12px 16px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-weight:700;cursor:pointer;text-align:center;text-decoration:none}
-.btn:hover{background:var(--brand-d)}.btn:disabled{opacity:.6;cursor:not-allowed}
-.btn.light{background:#e5e7eb;color:var(--text)}.btn.danger{background:var(--danger)}.btn.sm{width:auto;padding:7px 14px;font-size:14px}
-.msg{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:14px}
-.msg.ok{display:block;background:#dcfce7;color:#166534}.msg.err{display:block;background:#fee2e2;color:#991b1b}
-/* شريط التطبيق والتنقل */
-.topbar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;padding-top:calc(8px + env(safe-area-inset-top))}
-.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:19px;color:var(--brand-d);text-decoration:none}
-.brand img{width:34px;height:34px;border-radius:9px}
-.tabs{display:flex;gap:4px}
-.tabs a{position:relative;display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;color:var(--muted);text-decoration:none;font-size:15px;font-weight:600}
-.tabs a.on{background:#ecfdf5;color:var(--brand-d)}
-.tabs .ic{font-size:18px}
-@media(max-width:700px){
- body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
- .tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
- .tabs a{flex-direction:column;gap:0;font-size:12px;padding:4px 10px}
+/* style.css - التصميم الموحد لتطبيق وفرهالي */
+:root {
+  --primary: #059669;
+  --primary-dark: #047857;
+  --primary-light: #d1fae5;
+  --accent: #f59e0b;
+  --bg: #f4f6f5;
+  --card: #ffffff;
+  --text: #111827;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --danger: #dc2626;
+  --danger-bg: #fee2e2;
+  --ok: #059669;
+  --ok-bg: #d1fae5;
+  --radius: 16px;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
 }
-/* صفحة الدخول */
-.auth-page{display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#ecfdf5,#f4f6f5 60%)}
-.auth-card{width:100%;max-width:400px;background:#fff;border-radius:20px;padding:26px 22px;box-shadow:0 8px 30px rgba(4,120,87,.12);text-align:center}
-.auth-card .logo{width:84px;height:84px;border-radius:22px;box-shadow:0 6px 16px rgba(4,120,87,.3)}
-.auth-card h1{margin:10px 0 2px;font-size:28px;color:var(--brand-d)}
-.auth-card .tagline{margin:0 0 16px;color:var(--muted);font-size:14px}
-.auth-card form,.auth-card .fields{text-align:right}
-.seg{display:flex;background:#f3f4f6;border-radius:12px;padding:4px;margin-bottom:14px}
-.seg button{flex:1;padding:9px;border:0;border-radius:9px;background:none;font:inherit;font-weight:700;color:var(--muted);cursor:pointer}
-.seg button.on{background:#fff;color:var(--brand-d);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+  padding-bottom: 84px; /* مساحة لشريط التنقل في الموبايل */
+}
+
+a {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ================= شريط التنقل العلوي / السفلي (app.js) ================= */
+.topbar {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.topbar .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--primary);
+}
+
+.topbar .brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+
+.topbar .tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.topbar .tabs a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+  transition: 0.2s;
+}
+
+.topbar .tabs a:hover {
+  background: #f3f4f6;
+  color: var(--text);
+}
+
+.topbar .tabs a.on {
+  background: var(--primary-light);
+  color: var(--primary-dark);
+}
+
+/* ================= صفحة تسجيل الدخول (index.html) ================= */
+body.auth-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #f4f6f5 100%);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  border-radius: 24px;
+  padding: 32px 24px;
+  box-shadow: 0 10px 30px rgba(5, 150, 105, 0.08);
+  text-align: center;
+}
+
+.auth-card .logo {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+}
+
+.auth-card h1 {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--primary-dark);
+  margin-bottom: 4px;
+}
+
+.auth-card .tagline {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 24px;
+}
+
+/* أزرار التبديل (دخول / حساب جديد) */
+.seg {
+  display: flex;
+  background: #f3f4f6;
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.seg button {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.seg button.on {
+  background: var(--card);
+  color: var(--primary);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+/* الحقول والأزرار العامة */
+.fields {
+  text-align: right;
+}
+
+.lbl {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #374151;
+  margin: 12px 0 6px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 15px;
+  background: #fafafa;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--primary);
+  background: #ffffff;
+}
+
+.btn, button.primary {
+  width: 100%;
+  margin-top: 20px;
+  padding: 13px;
+  border: none;
+  border-radius: 12px;
+  background: var(--primary);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.btn:hover, button.primary:hover {
+  background: var(--primary-dark);
+}
+
+.btn:active {
+  transform: scale(0.99);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* رسائل التنبيه والخطأ */
+.msg {
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.msg.err {
+  padding: 10px 12px;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.msg.ok {
+  padding: 10px 12px;
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+/* ================= الحاويات والكروت (الصفحات الداخلية) ================= */
+.wrap, .container {
+  max-width: 760px;
+  margin: 20px auto;
+  padding: 0 16px;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(0, 0, 0, 0.03);
+}
+
+.card h1, .card h2 {
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ================= صفحة المحادثات (chat.html) ================= */
+.conv {
+  display: block;
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--border);
+  color: inherit;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.conv:last-child {
+  border-bottom: none;
+}
+
+.conv:hover {
+  background: #f9fafb;
+}
+
+.conv .who {
+  font-weight: 700;
+  color: var(--primary-dark);
+  font-size: 15px;
+}
+
+.conv .last {
+  color: #374151;
+  font-size: 14px;
+  margin: 4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 8px 4px;
+  margin-bottom: 14px;
+}
+
+.chat-msg {
+  max-width: 78%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.chat-msg.me {
+  align-self: flex-start;
+  background: var(--primary);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-msg.other {
+  align-self: flex-end;
+  background: #f3f4f6;
+  color: var(--text);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-msg .time {
+  font-size: 11px;
+  opacity: 0.75;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.sendrow {
+  display: flex;
+  gap: 8px;
+}
+
+.sendrow input {
+  flex: 1;
+}
+
+.sendrow button {
+  padding: 0 20px;
+  border: none;
+  border-radius: 12px;
+  background: var(--primary);
+  color: #fff;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.sendrow button:hover {
+  background: var(--primary-dark);
+}
+
+/* ================= استجابة الموبايل ================= */
+@media (max-width: 600px) {
+  .topbar {
+    padding: 10px 14px;
+  }
+  .topbar .tabs {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 8px 12px;
+    justify-content: space-around;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+  }
+  .topbar .tabs a {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    padding: 6px 12px;
+  }
+  .topbar .tabs .ic {
+    font-size: 18px;
+  }
+}

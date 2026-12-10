@@ -2,43 +2,24 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>منتجاتي</title>
-  <style>
-    body { font-family: Tahoma, Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; }
-    .wrap { max-width: 640px; margin: 0 auto; }
-    .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
-    h1, h2 { margin: 0 0 12px; }
-    input, textarea, select { width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; font-size: 15px; }
-    button { padding: 8px 14px; border: 0; border-radius: 8px; background: #374151; color: #fff; font-family: inherit; font-size: 14px; cursor: pointer; }
-    button:disabled { opacity: .6; cursor: not-allowed; }
-    button.green { background: #047857; }
-    button.danger { background: #b91c1c; }
-    button.light { background: #e5e7eb; color: #111827; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .product { border-top: 1px solid #e5e7eb; padding: 14px 0; }
-    .product:first-child { border-top: 0; }
-    .product img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 12px; margin-bottom: 8px; }
-    .price { color: #047857; font-weight: bold; }
-    .muted { color: #6b7280; font-size: 13px; }
-    .sold { display: inline-block; background: #fee2e2; color: #991b1b; border-radius: 6px; padding: 2px 8px; font-size: 12px; margin-top: 4px; }
-    #editCard { display: none; }
-    #curImg { display: none; width: 100%; max-height: 180px; object-fit: cover; border-radius: 12px; margin-bottom: 10px; }
-    #editMsg { margin: 8px 0 0; color: #b91c1c; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>منتجاتي | وفرهالي</title>
+  <meta name="theme-color" content="#059669">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="wrap">
 
     <div class="card">
       <h1>منتجاتي</h1>
-      <a href="products.html">← كل المنتجات</a>
-      &nbsp;&nbsp;|&nbsp;&nbsp;
-      <a href="chat.html">رسائلي</a>
+      <p class="muted">إدارة المنتجات التي أضفتها، تعديل بياناتها، أو تعليمها كـ "تم البيع".</p>
     </div>
 
     <!-- نموذج التعديل -->
-    <div class="card" id="editCard">
+    <div class="card" id="editCard" style="display:none">
       <h2>تعديل المنتج</h2>
       <input id="e_name" placeholder="اسم المنتج">
       <textarea id="e_description" rows="3" placeholder="وصف المنتج"></textarea>
@@ -51,40 +32,36 @@
       <input id="e_phone_model" placeholder="موديل الموبايل">
       <input id="e_stock" type="number" min="0" step="1" placeholder="الكمية المتاحة">
 
-      <label class="muted">الصورة الحالية (اختار صورة جديدة لو عايز تغيّرها)</label>
+      <label class="muted" style="display:block; margin-bottom:6px;">الصورة الحالية (اختار صورة جديدة لو عايز تغيّرها)</label>
       <img id="curImg" alt="الصورة الحالية">
       <input id="e_image" type="file" accept="image/jpeg,image/png,image/webp">
 
       <div class="actions">
-        <button id="saveBtn" class="green">حفظ التعديلات</button>
-        <button id="cancelBtn" class="light">إلغاء</button>
+        <button id="saveBtn" class="green" type="button">حفظ التعديلات</button>
+        <button id="cancelBtn" class="light" type="button">إلغاء</button>
       </div>
-      <p id="editMsg"></p>
+      <p id="editMsg" class="msg"></p>
     </div>
 
     <div class="card">
-      <div id="list">جاري التحميل...</div>
+      <div id="list" class="muted">جاري التحميل...</div>
     </div>
 
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
   <script>
-    // الصق هنا نفس القيمتين الموجودين في index.html
-    const SUPABASE_URL = 'https://yhhrlpaygiskblmqernj.supabase.co/';
-    const SUPABASE_ANON_KEY = 'sb_publishable_PElAio6ybJHqQzkCqmaMgQ_hDSvuU-6';
+    renderNav('my-products.html');
 
     const BUCKET = 'product-images';
-    const MAX_SIZE = 5 * 1024 * 1024; // 5 ميجا
+    const MAX_SIZE = 5 * 1024 * 1024;
     const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
     const CATEGORY_LABELS = { board: 'بوردات', spare_part: 'قطع غيار', other: 'أخرى' };
 
-    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
     let me = null;
     let editing = null;
-
-    function $(id) { return document.getElementById(id); }
 
     function pathFromUrl(url) {
       const marker = '/' + BUCKET + '/';
@@ -94,13 +71,13 @@
 
     function button(text, cls, onclick) {
       const b = document.createElement('button');
+      b.type = 'button';
       b.textContent = text;
       if (cls) b.className = cls;
       b.onclick = onclick;
       return b;
     }
 
-    /* ---------- عرض منتجاتي ---------- */
     async function loadMine() {
       const list = $('list');
       const { data, error } = await sb
@@ -128,7 +105,8 @@
         }
 
         const t = document.createElement('div');
-        t.style.fontWeight = 'bold';
+        t.style.fontWeight = '800';
+        t.style.fontSize = '16px';
         t.textContent = p.name;
 
         const price = document.createElement('div');
@@ -171,7 +149,6 @@
       });
     }
 
-    /* ---------- تم البيع / إعادة العرض ---------- */
     async function setStock(p, n) {
       const { data, error } = await sb
         .from('products')
@@ -197,7 +174,6 @@
       setStock(p, n);
     }
 
-    /* ---------- مسح ---------- */
     async function removeProduct(p) {
       if (!confirm('متأكد إنك عايز تمسح المنتج نهائياً؟')) return;
       const { data, error } = await sb
@@ -215,7 +191,6 @@
       loadMine();
     }
 
-    /* ---------- تعديل ---------- */
     function startEdit(p) {
       editing = p;
       $('e_name').value = p.name || '';
@@ -226,6 +201,7 @@
       $('e_stock').value = p.stock;
       $('e_image').value = '';
       $('editMsg').textContent = '';
+      $('editMsg').className = 'msg';
       if (p.image_url) {
         $('curImg').src = p.image_url;
         $('curImg').style.display = 'block';
@@ -249,14 +225,26 @@
       const file = $('e_image').files[0];
       const btn = $('saveBtn');
 
-      if (!name || price === '') { $('editMsg').textContent = 'اكتب اسم المنتج والسعر'; return; }
+      if (!name || price === '') {
+        $('editMsg').className = 'msg err';
+        $('editMsg').textContent = 'اكتب اسم المنتج والسعر';
+        return;
+      }
       if (file) {
-        if (!EXT[file.type]) { $('editMsg').textContent = 'الصورة لازم تكون JPG أو PNG أو WEBP'; return; }
-        if (file.size > MAX_SIZE) { $('editMsg').textContent = 'حجم الصورة أكبر من 5 ميجا'; return; }
+        if (!EXT[file.type]) {
+          $('editMsg').className = 'msg err';
+          $('editMsg').textContent = 'الصورة لازم تكون JPG أو PNG أو WEBP';
+          return;
+        }
+        if (file.size > MAX_SIZE) {
+          $('editMsg').className = 'msg err';
+          $('editMsg').textContent = 'حجم الصورة أكبر من 5 ميجا';
+          return;
+        }
       }
 
       btn.disabled = true;
-      $('editMsg').style.color = '#047857';
+      $('editMsg').className = 'msg ok';
       $('editMsg').textContent = 'جاري الحفظ...';
 
       let imageUrl = editing.image_url;
@@ -266,7 +254,7 @@
         newPath = me + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + EXT[file.type];
         const up = await sb.storage.from(BUCKET).upload(newPath, file, { contentType: file.type });
         if (up.error) {
-          $('editMsg').style.color = '#b91c1c';
+          $('editMsg').className = 'msg err';
           $('editMsg').textContent = 'فشل رفع الصورة: ' + up.error.message;
           btn.disabled = false;
           return;
@@ -291,7 +279,7 @@
 
       if (error || !data || !data.length) {
         if (newPath) await sb.storage.from(BUCKET).remove([newPath]);
-        $('editMsg').style.color = '#b91c1c';
+        $('editMsg').className = 'msg err';
         $('editMsg').textContent = error
           ? 'فشل الحفظ: ' + error.message
           : 'الحفظ ماتمش. غالباً مفيش صلاحية تعديل على الجدول (محتاجين نظبط سياسة الحماية).';
@@ -299,7 +287,6 @@
         return;
       }
 
-      // لو غيّرت الصورة، امسح القديمة
       if (newPath && editing.image_url) {
         const oldPath = pathFromUrl(editing.image_url);
         if (oldPath) await sb.storage.from(BUCKET).remove([oldPath]);
@@ -310,11 +297,10 @@
       loadMine();
     }
 
-    /* ---------- التشغيل ---------- */
     async function start() {
-      const { data } = await sb.auth.getSession();
-      if (!data.session) { window.location.href = 'index.html'; return; }
-      me = data.session.user.id;
+      const user = await requireAuth();
+      if (!user) return;
+      me = user.id;
       $('saveBtn').onclick = saveEdit;
       $('cancelBtn').onclick = cancelEdit;
       loadMine();
